@@ -1,0 +1,11 @@
+[browser]
+gatherUsageStats = false
+[server]
+maxUploadSize = 10
+enableStaticServing = false
+[theme]
+base="light"
+primaryColor="#09695e"
+backgroundColor="#ffffff"
+secondaryBackgroundColor="#f1f5f6"
+textColor="#142e41"

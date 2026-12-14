@@ -73,11 +73,14 @@ class HybridRetriever:
         all_ids = set(bm25_hits) | set(vec_hits)
         id_to_chunk = {c.chunk_id: c for c in self.chunks}
         results = []
-        for cid in all_ids:
+        maximum = max(bm25_hits.values(), default=0.0) or 1.0
+        for cid in sorted(all_ids):
             keyword_score = bm25_hits.get(cid, 0.0)
             vec = vec_hits.get(cid, {})
             vector_score = vec.get("vector_score", 0.0)
-            combined = keyword_score + vec.get("combined_score", 0.0)
+            combined = keyword_score / maximum + vec.get("combined_score", 0.0)
+            if combined <= 0:
+                continue
             results.append(
                 RetrievedChunk(
                     chunk=id_to_chunk[cid],

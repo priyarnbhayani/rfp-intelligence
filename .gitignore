@@ -14,3 +14,10 @@ __pycache__/
 *.xls*
 *.pdf
 *.zip
+!.env.example
+!examples/*.pdf
+!evaluation/heldout/*.pdf
+.streamlit/secrets.toml
+.pytest_cache/
+*.log
+playwright-report/

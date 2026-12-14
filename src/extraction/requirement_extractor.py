@@ -1,113 +1,63 @@
-from __future__ import annotations
-from typing import Dict, Any, List
+"""Literal evidence spans. Absence of a match means unknown."""
 import re
+from src.core.schemas import ExtractionResult
+from src.utils.text_utils import split_sentences
 
-from src.core.schemas import Chunk, ExtractionResult
-from src.utils.text_utils import find_lines_with_keywords, truncate
-
-FIELD_KEYWORDS = {
-    "submission_deadline": ["tender submission deadline", "submission deadline", "closing date", "responses by"],
-    "submission_method": ["submitted electronically", "submitted via", "procurement portal", "submission address", "portal"],
-    "evaluation_criteria": ["award criteria", "weighting", "quality", "price", "social value"],
-    "eligibility_criteria": ["conditions of participation", "legal and financial capacity", "technical ability", "particular suitability"],
-    "mandatory_certifications": ["ISO", "certification", "accreditation", "cyber essentials", "security clearance"],
-    "contact_details": ["email", "telephone", "contact", "clarification", "support@"],
-    "contract_duration": ["contract dates", "possible extension", "years", "months", "initial period"],
-    "estimated_value": ["total value (estimated)", "excluding VAT", "including VAT", "estimated value"],
-    "deliverables": ["deliver", "delivery", "scope", "services", "works", "outputs", "report"],
-    "penalties_or_compliance_clauses": ["must", "shall", "mandatory", "non-compliance", "disqualification", "failure"],
-    "clarification_window": ["enquiry deadline", "questions by", "clarification deadline"],
+RULES = {
+    "tender_title": r"tender title|project title|contract title|request for proposals?",
+    "reference": r"(?:tender|procurement|contract|notice) (?:reference|id|number)|reference no",
+    "issuing_authority": r"issuing authority|contracting authority|issued by|purchaser|procuring entity",
+    "scope_summary": r"scope|description of services|project description",
+    "submission_deadline": r"submission deadline|closing date|responses by|submit(?:ted)? (?:no later than|by)|deadline for (?:receipt|submission)|bid deadline",
+    "submission_method": r"submit(?:ted)? (?:via|electronically|through)|submission (?:method|address)|procurement portal",
+    "portal_or_email": r"https?://\S+|\S+@\S+\.\S+|portal address",
+    "clarification_window": r"enquiry deadline|questions by|clarification (?:deadline|window)",
+    "contact_details": r"contact|telephone|email",
+    "contract_duration": r"contract (?:duration|period|term)|initial period|term of contract|possible extension",
+    "estimated_value": r"estimated (?:contract )?(?:value|cost)|total value|budget ceiling|contract value",
+    "financial_qualifications": r"turnover|financial (?:capacity|qualification|standing)|liability insurance",
+    "eligibility_criteria": r"eligibility|conditions of participation|eligible bidders|prior experience|minimum experience",
+    "mandatory_certifications": r"certification|accreditation|ISO \d+|security clearance",
+    "mandatory_documentation": r"mandatory (?:documents?|documentation)|required documents?|must (?:include|attach|provide|enclose)",
+    "evaluation_criteria": r"award criteria|evaluation criteria|scoring|weighting|quality \d+%",
+    "technical_specifications": r"technical (?:specifications?|requirements?|standards?)|performance requirements?",
+    "deliverables": r"deliverables?|outputs|must deliver",
+    "penalties_or_compliance_clauses": r"compliance|penalt(?:y|ies)|disqualif\w*|exclusion|shall comply|liquidated damages",
+    "environmental_requirements": r"environmental|carbon|emissions|sustainability|biodiversity",
+    "amendment": r"addendum|amendment|supersedes|corrigendum|replaces clause",
+    "quality_assurance": r"quality assurance|quality control|audit plan",
+    "food_safety": r"food safety|HACCP|food hygiene",
 }
 
-DATE_PATTERN = r"\b(?:\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}(?:,\s*\d{1,2}:\d{2}(?:am|pm))?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b"
-EMAIL_PATTERN = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
-URL_PATTERN = r"https?://[^\s)]+"
-MONEY_LINE_PATTERN = r"[£$€]\s?[\d,]+(?:\.\d+)?[^\n]{0,40}(?:VAT)?"
-DURATION_LINE_PATTERN = r"\b(?:\d+\s+years?(?:,\s*\d+\s+months?)?(?:,\s*\d+\s+days?)?|possible extension[^\n]{0,100}|initial period[^\n]{0,100})\b"
 
-def _first_sentence(chunks: List[Chunk], keywords: List[str]) -> tuple[str | None, list[dict]]:
-    matches = []
+def extract_requirements(chunks):
+    evidence = {k: [] for k in RULES}
     for c in chunks:
-        hits = find_lines_with_keywords(c.text, keywords)
-        for hit in hits[:2]:
-            matches.append((hit, {"page": c.page_number, "chunk_id": c.chunk_id, "filename": c.filename}))
-    if not matches:
-        return None, []
-    matches.sort(key=lambda x: len(x[0]))
-    return " | ".join(x[0] for x in matches[:3]), [x[1] for x in matches[:3]]
+        for sentence in split_sentences(c.text):
+            for field, regex in RULES.items():
+                if not re.search(r"\b(?:" + regex + r")(?=\W|$)", sentence, re.I):
+                    continue
+                hits = evidence[field]
+                if not any(h["quote"] == sentence for h in hits):
+                    hits.append(dict(quote=sentence, page=c.page_number,
+                                     chunk_id=c.chunk_id, filename=c.filename))
+    fields = {k: " | ".join(x["quote"] for x in hits) or None for k, hits in evidence.items()}
+    return ExtractionResult(fields=fields, evidence_map=evidence,
+                            completeness_score=sum(map(bool, fields.values())) / len(fields))
 
-def _find_regex(text: str, pattern: str) -> str | None:
-    m = re.search(pattern, text, flags=re.I)
-    return m.group(0).strip() if m else None
 
-def _extract_field_specific(chunks: List[Chunk], field: str) -> tuple[str | None, list[dict]]:
-    text = "\n".join(c.text for c in chunks)
-    if field in ("submission_deadline", "clarification_window"):
-        sent, cites = _first_sentence(chunks, FIELD_KEYWORDS[field])
-        if sent:
-            return truncate(sent, 220), cites
-    if field == "portal_or_email":
-        val = _find_regex(text, EMAIL_PATTERN) or _find_regex(text, URL_PATTERN)
-        return val, []
-    if field == "estimated_value":
-        sent, cites = _first_sentence(chunks, FIELD_KEYWORDS[field])
-        if sent:
-            return truncate(sent, 220), cites
-        val = _find_regex(text, MONEY_LINE_PATTERN)
-        return val, []
-    if field == "contract_duration":
-        sent, cites = _first_sentence(chunks, FIELD_KEYWORDS[field])
-        if sent:
-            return truncate(sent, 220), cites
-        val = _find_regex(text, DURATION_LINE_PATTERN)
-        return val, []
-    if field in FIELD_KEYWORDS:
-        return _first_sentence(chunks, FIELD_KEYWORDS[field])
-    return None, []
+def reference(doc):
+    value = doc.extraction.fields["reference"] or ""
+    match = re.search(r"(?:reference|id|number)(?: no)?[. :#]+([a-z0-9][a-z0-9/-]{3,})", value, re.I)
+    return match[1].upper() if match else None
 
-def extract_requirements(chunks: List[Chunk]) -> ExtractionResult:
-    fields: Dict[str, Any] = {
-        "tender_title": chunks[0].section_title if chunks else None,
-        "issuing_authority": None,
-        "submission_deadline": None,
-        "submission_method": None,
-        "portal_or_email": None,
-        "contract_duration": None,
-        "estimated_value": None,
-        "contact_details": None,
-        "scope_summary": None,
-        "evaluation_criteria": None,
-        "eligibility_criteria": None,
-        "mandatory_certifications": None,
-        "deliverables": None,
-        "penalties_or_compliance_clauses": None,
-        "clarification_window": None,
-    }
-    evidence_map: Dict[str, list] = {}
 
-    # Title and authority
-    if chunks:
-        title_text = chunks[0].text
-        fields["scope_summary"] = truncate(title_text, 260)
-
-    authority, cites = _first_sentence(chunks, ["contracting authority", "authority", "organisation", "university", "archives", "house of lords"])
-    if authority:
-        fields["issuing_authority"] = truncate(authority, 220)
-        evidence_map["issuing_authority"] = cites
-
-    for field in [k for k in fields.keys() if k not in ("tender_title", "issuing_authority", "scope_summary")]:
-        val, cites = _extract_field_specific(chunks, field)
-        if val:
-            fields[field] = truncate(val, 260)
-            if cites:
-                evidence_map[field] = cites
-
-    # Better scope
-    scope, cites = _first_sentence(chunks, ["description", "require a supplier", "provide", "services", "evaluation"])
-    if scope:
-        fields["scope_summary"] = truncate(scope, 260)
-        evidence_map["scope_summary"] = cites
-
-    filled = sum(1 for v in fields.values() if v not in [None, "", "null"])
-    completeness_score = round(filled / len(fields), 3)
-    return ExtractionResult(fields=fields, evidence_map=evidence_map, completeness_score=completeness_score)
+def deadline_review(documents):
+    """Compare only within one explicit procurement reference."""
+    groups = {}
+    for doc in documents:
+        group = reference(doc) or doc.id
+        for item in doc.extraction.evidence_map["submission_deadline"]:
+            groups.setdefault(group, []).append({**item, "id": doc.id,
+                "amended": bool(doc.extraction.fields["amendment"])})
+    return {k: v for k, v in groups.items() if len({x["quote"] for x in v}) > 1}

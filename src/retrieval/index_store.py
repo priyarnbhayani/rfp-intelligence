@@ -43,7 +43,8 @@ class HybridVectorIndex:
                 denom = (np.linalg.norm(self.embedding_matrix, axis=1) * np.linalg.norm(qv) + 1e-12)
                 embed_scores = (self.embedding_matrix @ qv) / denom
 
-        combined = 0.35 * tfidf_scores + 0.65 * embed_scores
+        combined = (0.35 * tfidf_scores + 0.65 * embed_scores
+                    if self.embedding_matrix is not None else tfidf_scores)
         idx = np.argsort(combined)[::-1][:top_k]
         return [
             {

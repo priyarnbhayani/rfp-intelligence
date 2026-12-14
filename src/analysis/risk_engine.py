@@ -37,6 +37,7 @@ def assess_risks(extraction: ExtractionResult) -> List[RiskItem]:
                 citations=(
                     extraction.evidence_map.get("penalties_or_compliance_clauses", [])
                     + extraction.evidence_map.get("eligibility_criteria", [])
+                    + extraction.evidence_map.get("mandatory_certifications", [])
                 )[:4],
             )
         )

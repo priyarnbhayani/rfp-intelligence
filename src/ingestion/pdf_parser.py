@@ -1,29 +1,26 @@
-from __future__ import annotations
 from pathlib import Path
-from typing import List
-
-try:
-    import fitz  # PyMuPDF
-except ImportError as e:
-    raise ImportError(
-        "PyMuPDF is required for PDF parsing. Install it with: python -m pip install pymupdf "
-        "or run notebooks/00a_install_dependencies.ipynb"
-    ) from e
-
+import pymupdf as fitz
 from src.core.schemas import DocumentPage
 
 
-def parse_pdf(pdf_path: str | Path) -> List[DocumentPage]:
-    pdf_path = Path(pdf_path)
-    doc = fitz.open(pdf_path)
-    pages: List[DocumentPage] = []
-    for i, page in enumerate(doc):
-        text = page.get_text("text")
-        pages.append(
-            DocumentPage(
-                filename=pdf_path.name,
-                page_number=i + 1,
-                text=text or "",
-            )
-        )
+def parse_pdf(source, filename=None):
+    raw = Path(source).read_bytes() if filename is None else source
+    name = filename or Path(source).name
+    if len(raw) > 10 * 1024**2 or not raw.startswith(b"%PDF-"):
+        raise ValueError("Select a PDF up to 10 MB.")
+    try:
+        with fitz.open(stream=raw, filetype="pdf") as pdf:
+            if pdf.needs_pass or len(pdf) > 200:
+                raise ValueError("Use an unlocked PDF with up to 200 pages.")
+            pages, size = [], 0
+            for i, page in enumerate(pdf, 1):
+                text = page.get_text("text", sort=True).strip()
+                size += len(text)
+                if size > 1_000_000:
+                    raise ValueError("Split large files into smaller sections.")
+                pages.append(DocumentPage(filename=name, page_number=i, text=text))
+    except (RuntimeError, fitz.FileDataError) as error:
+        raise ValueError("The PDF could not be read.") from error
+    if not any(p.text for p in pages):
+        raise ValueError("No searchable text. Run OCR before uploading.")
     return pages
