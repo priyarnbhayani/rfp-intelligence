@@ -31,6 +31,7 @@ def snap(name):
     height = main.evaluate("e=>e.scrollHeight")
     p.set_viewport_size({"width":p.viewport_size["width"],"height":min(5000,max(height+120,920))})
     p.wait_for_timeout(500)
+    assert "DeltaGenerator" not in p.locator("body").inner_text()
     p.screenshot(path=out / (name+".png"), full_page=True)
     print(name, flush=True)
 

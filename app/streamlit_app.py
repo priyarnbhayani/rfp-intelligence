@@ -163,7 +163,10 @@ if workspace:
     mode = "Local only" if provider == "Local" else provider + " enabled"
     st.html(f'<div class="eyebrow">{esc(mode)} &nbsp; / &nbsp; {esc(reference(d) or d.id[:8])} &nbsp; / &nbsp; {len(d.pages)} pages</div>')
     title = Path(d.name).stem.replace("-", " ").lstrip("0123456789 ")
-    st.html("<h1>" + esc(title or "Document") + "</h1>") if view == "Overview" else st.title(view)
+    if view == "Overview":
+        st.html("<h1>" + esc(title or "Document") + "</h1>")
+    else:
+        st.title(view)
     st.caption(f"{re.sub(r'[^A-Za-z0-9._ -]', '_', d.name)}  ·  BM25 + TF-IDF" + (" + MiniLM" if dense else "") + "  ·  Reranking on")
     if conflicts and view in ("Overview", "Risk review", "Ask documents", "Compare"):
         detail = "<br>".join(f'{esc(x["filename"])} · p. {x["page"]} — {esc(x["quote"])}' for x in conflicts)
