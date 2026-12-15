@@ -1,5 +1,7 @@
 # RFP Document Intelligence
 
+[Inspect 18 recorded questions and the fictional tender PDFs](https://priyarnbhayani.github.io/#rfp)
+
 The river crossings example shows why a procurement team needs to check amendments before recording a submission deadline. Page 1 of the original tender gives 14 May. A later notice for the same tender gives 28 May. The workspace surfaces both passages and lets the reviewer open each PDF before acting.
 
 The Streamlit application runs locally. Reviewers can check procurement requirements, compare amendments and inspect the source passages behind each answer. The sample documents are fictional. No account, downloaded model or API key is needed for the default review.
@@ -74,4 +76,4 @@ This edition builds on the modular hybrid retrieval project and independently re
 
 The subsequent portfolio integration, fixtures, testing and documentation were developed with Codex assistance. This repository makes no claim of sole authorship of the original application or all prior research. The academic Git history, private documents and historic user data are excluded. TenderBench remains independent.
 
-This private review edition has no public redistribution licence. Review source permissions, provider terms, model licences and PyMuPDF licensing before redistribution.
+This portfolio edition has no public redistribution licence. Review source permissions, provider terms, model licences and PyMuPDF licensing before redistribution.

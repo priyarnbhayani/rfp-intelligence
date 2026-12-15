@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Please cite this software if you use it in your research."
+type: software
+title: "RFP Document Intelligence"
+authors:
+  - name: RFP Document Intelligence contributors
+repository-code: "https://github.com/priyarnbhayani/rfp-intelligence"
+url: "https://priyarnbhayani.github.io/#rfp"
