@@ -2,9 +2,9 @@
 
 [Inspect 18 recorded questions and the fictional tender PDFs](https://priyarnbhayani.github.io/#rfp)
 
-The river crossings example shows why a procurement team needs to check amendments before recording a submission deadline. Page 1 of the original tender gives 14 May. A later notice for the same tender gives 28 May. The workspace surfaces both passages and lets the reviewer open each PDF before acting.
+The original tender for the river crossings project gives a submission deadline of 14 May on page 1. An amendment moves it to 28 May. You can open both PDFs and check which date applies.
 
-I worked on the prompt editor and the screens for comparing answers in our UCD team project. In the [demo results](evaluation/results.json), the search found the right page for all 14 answerable questions. Three still went unanswered because the sentence filter missed a paraphrase.
+My part of the UCD team project included the prompt editor and the screens for comparing answers. In the [demo results](evaluation/results.json), the search found the right page for all 14 answerable questions. Three went unanswered because the sentence filter missed passages that used different wording.
 
 The Streamlit application runs locally. Reviewers can check procurement requirements, compare amendments and inspect the source passages behind each answer. The sample documents are fictional. No account, downloaded model or API key is needed for the default review.
 
