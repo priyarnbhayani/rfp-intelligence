@@ -4,6 +4,8 @@
 
 The river crossings example shows why a procurement team needs to check amendments before recording a submission deadline. Page 1 of the original tender gives 14 May. A later notice for the same tender gives 28 May. The workspace surfaces both passages and lets the reviewer open each PDF before acting.
 
+I worked on the prompt editor and the screens for comparing answers in our UCD team project. In the [demo results](evaluation/results.json), the search found the right page for all 14 answerable questions. Three still went unanswered because the sentence filter missed a paraphrase.
+
 The Streamlit application runs locally. Reviewers can check procurement requirements, compare amendments and inspect the source passages behind each answer. The sample documents are fictional. No account, downloaded model or API key is needed for the default review.
 
 ![River crossings review showing two conflicting closing dates and the original source fields](docs/images/desktop.png)
@@ -70,7 +72,7 @@ python -m evaluation.run
 
 ## Project origins and credit
 
-The original data, credentials and model weights are excluded from this branch of the repository. Some experiments require additional local inputs.
+The demo uses fictional tenders. The original documents, account details and model weights are private.
 
 This edition builds on the modular hybrid retrieval project and independently reimplements selected workflows from **RFP Analyzer Pro**, a four-person UCD COMP41860 project. The team report (Table 10) credits **Priya Bhayani** with Streamlit styling, upload and history workflows, summary interface, evaluation UI, prompt editor and comparisons, initial prompt work, shared prompt refinement and report preparation. The team collaborated on analysis and evaluation. Other team members led database design, authentication, deployment, PDF extraction and streaming chat.
 
