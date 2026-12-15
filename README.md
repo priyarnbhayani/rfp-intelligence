@@ -1,8 +1,8 @@
 # RFP Document Intelligence
 
-**Which submission deadline should a procurement team check?** In the included river crossings tender, page 1 says 14 May. A later notice for the same tender says 28 May. The workspace surfaces both passages and lets the reviewer open each PDF before acting.
+The river crossings example shows why a procurement team needs to check amendments before recording a submission deadline. Page 1 of the original tender gives 14 May. A later notice for the same tender gives 28 May. The workspace surfaces both passages and lets the reviewer open each PDF before acting.
 
-A local-first Streamlit application for reviewing procurement requirements, comparing amendments and inspecting the evidence behind answers. The sample documents are fictional. No account, downloaded model or API key is needed for the default review.
+The Streamlit application runs locally. Reviewers can check procurement requirements, compare amendments and inspect the source passages behind each answer. The sample documents are fictional. No account, downloaded model or API key is needed for the default review.
 
 ![River crossings review showing two conflicting closing dates and the original source fields](docs/images/desktop.png)
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ## What the benchmark found
 
-On 14 answerable questions across two small four-page PDFs, the target page ranked first every time. **Only 11 questions returned the expected answer.** The sentence filter rejected three paraphrases even when retrieval succeeded. Both retrieval variants gave the same accuracy. This experiment provides no evidence of a reranking gain.
+On 14 answerable questions across two small four-page PDFs, the target page ranked first every time. The application returned the expected answer for 11 of those 14 questions. The sentence filter rejected three paraphrases even when retrieval succeeded. Both retrieval variants gave the same accuracy. This experiment provides no evidence of a reranking gain.
 
 | Local system | Precision@3 | Recall@3 | Hit@3 | MRR | Median search |
 |---|---:|---:|---:|---:|---:|
