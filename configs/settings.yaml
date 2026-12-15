@@ -1,40 +1,8 @@
-project_name: rfp-intelligence-system
 chunk_size_words: 220
 chunk_overlap_words: 45
 top_k_keyword: 8
 top_k_vector: 8
 top_k_final: 8
 max_evidence_items: 5
-output_dir: exports
-embedding_backend: auto
-embedding_model_openai: text-embedding-3-small
+embedding_backend: lexical
 embedding_model_local: all-MiniLM-L6-v2
-chat_model: gpt-4o-mini
-use_llm_answering: true
-use_reranking: true
-risk_keywords:
-  mandatory:
-    - mandatory
-    - must
-    - required
-    - shall
-    - non-compliance
-    - disqualification
-  deadline:
-    - deadline
-    - closing date
-    - submission date
-    - submission deadline
-    - responses by
-  eligibility:
-    - eligibility
-    - bidder
-    - tenderer
-    - supplier
-    - selection criteria
-  evaluation:
-    - evaluation criteria
-    - quality
-    - scoring
-    - award criteria
-    - weighted score

@@ -1,135 +1,69 @@
-from __future__ import annotations
+import hashlib
 from pathlib import Path
-from typing import Iterable
-
-from src.core.schemas import QAResponse, Citation, CorpusStats
+import re
+import yaml
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from src.ingestion.pdf_parser import parse_pdf
 from src.ingestion.chunker import build_chunks
 from src.retrieval.hybrid_retriever import HybridRetriever
 from src.extraction.requirement_extractor import extract_requirements
 from src.analysis.risk_engine import assess_risks
-from src.analysis.llm_client import grounded_answer
-from src.reporting.exporter import export_artifacts
-from src.utils.io import load_yaml
-from src.utils.text_utils import truncate
+from src.core.schemas import RiskItem
+from src.utils.text_utils import split_sentences
+
+ROOT = Path(__file__).resolve().parents[2]
+SETTINGS = yaml.safe_load((ROOT / "configs/settings.yaml").read_text())
+STOP = ENGLISH_STOP_WORDS | set("document tender bid please tell says state required describe must need needs list rfp".split())
 
 
-def _score_sentence(sentence: str, question: str) -> int:
-    q_terms = {x.lower() for x in question.split() if len(x) > 3}
-    return sum(1 for t in q_terms if t in sentence.lower())
+def terms(text):
+    return set(re.findall(r"[a-z0-9]+", text.lower())) - STOP
 
 
-def synthesize_answer(question: str, retrieved, use_llm: bool = True, model: str = "gpt-4o-mini", max_evidence_items: int = 5) -> QAResponse:
-    if not retrieved:
-        return QAResponse(
-            question=question,
-            answer="I could not find enough supporting evidence in the uploaded tender documents.",
-            citations=[],
-            confidence="low",
-            evidence=[],
-            answer_type="insufficient_evidence",
-        )
+class Document:
+    def __init__(self, name, raw, backend="lexical"):
+        self.id = hashlib.sha256(raw).hexdigest()
+        self.name = Path(name.replace("\\", "/")).name
+        self.raw = raw
+        self.pages = parse_pdf(raw, self.name)
+        self.chunks = build_chunks(self.pages, SETTINGS["chunk_size_words"], SETTINGS["chunk_overlap_words"])
+        for c in self.chunks:
+            c.chunk_id = f"{self.id}:p{c.page_number}:c{c.chunk_id.rsplit('-c',1)[1]}"
+        self.index = HybridRetriever(self.chunks, {**SETTINGS, "embedding_backend": backend})
+        self.extraction = extract_requirements(self.chunks)
+        self.risks = assess_risks(self.extraction)
+        if any(not p.text for p in self.pages):
+            self.risks.append(RiskItem(category="unreadable_pages", severity="high",
+                                      message="Some pages have no searchable text. Check the original."))
+        for key in ["submission_deadline", "estimated_value", "contract_duration"]:
+            hits = self.extraction.evidence_map[key]
+            if len(hits) > 1:
+                self.risks.append(RiskItem(category="multiple_values", severity="high",
+                    message=f"Check multiple passages for {key.replace('_',' ')}.", citations=hits))
 
-    evidence_sentences = []
-    citations = []
-    for hit in retrieved[:max_evidence_items]:
-        sentences = [s.strip() for s in hit.chunk.text.split(". ") if s.strip()]
-        best = sorted(sentences, key=lambda s: _score_sentence(s, question), reverse=True)[0] if sentences else hit.chunk.text
-        evidence_sentences.append(truncate(best, 240))
-        citations.append(
-            Citation(
-                filename=hit.chunk.filename,
-                page=hit.chunk.page_number,
-                chunk_id=hit.chunk.chunk_id,
-                section_title=hit.chunk.section_title,
-            )
-        )
+    def search(self, question, rerank=True):
+        return self.index.retrieve(question, SETTINGS["top_k_keyword"], SETTINGS["top_k_vector"],
+                                   SETTINGS["top_k_final"], rerank)
 
-    if use_llm:
-        llm_result = grounded_answer(question, evidence_sentences, [c.model_dump() for c in citations], model=model)
-        if llm_result and "answer" in llm_result:
-            return QAResponse(
-                question=question,
-                answer=llm_result.get("answer", "No answer."),
-                citations=citations,
-                confidence=llm_result.get("confidence", "medium"),
-                evidence=evidence_sentences,
-                answer_type=llm_result.get("answer_type", "grounded_llm"),
-            )
-
-    answer = (
-        "Based on the retrieved tender evidence, the answer appears in the cited material below. "
-        "The key supporting snippets have been prioritized by relevance to the question."
-    )
-    confidence = "high" if len(evidence_sentences) >= 3 else "medium"
-    return QAResponse(
-        question=question,
-        answer=answer,
-        citations=citations,
-        confidence=confidence,
-        evidence=evidence_sentences,
-        answer_type="evidence_synthesis",
-    )
+    def answer(self, question, rerank=True):
+        query = terms(question)
+        matches = []
+        for hit in self.search(question, rerank):
+            c = hit.chunk
+            for sentence in split_sentences(c.text):
+                overlap = query & terms(sentence)
+                if not query or len(overlap) / len(query) < 0.65:
+                    continue
+                if any(m["quote"] == sentence for m in matches):
+                    continue
+                matches.append(dict(page=c.page_number, chunk_id=c.chunk_id, quote=sentence,
+                                    overlap=len(overlap)))
+        return sorted(matches, key=lambda x: -x["overlap"])[:SETTINGS["max_evidence_items"]]
 
 
-class RFPPipeline:
-    def __init__(self, settings_path: str | Path = "configs/settings.yaml"):
-        self.settings = load_yaml(settings_path)
-
-    def process_documents(self, pdf_paths: Iterable[str | Path]):
-        all_pages, all_chunks = [], []
-        for path in pdf_paths:
-            pages = parse_pdf(path)
-            chunks = build_chunks(
-                pages,
-                chunk_size_words=self.settings["chunk_size_words"],
-                chunk_overlap_words=self.settings["chunk_overlap_words"],
-            )
-            all_pages.extend(pages)
-            all_chunks.extend(chunks)
-
-        retriever = HybridRetriever(all_chunks, settings=self.settings)
-        extraction = extract_requirements(all_chunks)
-        risks = assess_risks(extraction)
-
-        doc_count = len({p.filename for p in all_pages})
-        stats = CorpusStats(
-            document_count=doc_count,
-            total_pages=len(all_pages),
-            total_chunks=len(all_chunks),
-            average_chunks_per_document=round(len(all_chunks) / max(doc_count, 1), 2),
-        )
-
-        return {
-            "pages": all_pages,
-            "chunks": all_chunks,
-            "retriever": retriever,
-            "extraction": extraction,
-            "risks": risks,
-            "stats": stats,
-        }
-
-    def answer_question(self, retriever: HybridRetriever, question: str) -> QAResponse:
-        hits = retriever.retrieve(
-            query=question,
-            top_k_keyword=self.settings["top_k_keyword"],
-            top_k_vector=self.settings["top_k_vector"],
-            top_k_final=self.settings["top_k_final"],
-            use_reranking=self.settings.get("use_reranking", True),
-        )
-        return synthesize_answer(
-            question=question,
-            retrieved=hits,
-            use_llm=self.settings.get("use_llm_answering", True),
-            model=self.settings.get("chat_model", "gpt-4o-mini"),
-            max_evidence_items=self.settings.get("max_evidence_items", 5),
-        )
-
-    def export(self, qa_response, extraction, risks, corpus_summary=None):
-        return export_artifacts(
-            output_dir=self.settings["output_dir"],
-            qa_response=qa_response,
-            extraction=extraction,
-            risks=risks,
-            corpus_summary=corpus_summary,
-        )
+def replace(workspace, doc):
+    """Replacing a filename drops all derived state, including conversations."""
+    for key in list(workspace):
+        if workspace[key]["doc"].name == doc.name:
+            del workspace[key]
+    workspace[doc.id] = dict(doc=doc, chat=[], experiments=[], summaries={})

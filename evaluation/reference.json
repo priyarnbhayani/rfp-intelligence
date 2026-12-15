@@ -1,0 +1,128 @@
+[
+  [
+    "library",
+    "When is the closing date?",
+    1,
+    "19 July 2028",
+    "submission_deadline"
+  ],
+  [
+    "library",
+    "What is the budget ceiling?",
+    1,
+    "EUR 740,000",
+    "estimated_value"
+  ],
+  [
+    "library",
+    "What minimum turnover is required?",
+    2,
+    "EUR 320,000",
+    "financial_qualifications"
+  ],
+  [
+    "library",
+    "How is scoring allocated?",
+    2,
+    "40% to price",
+    "evaluation_criteria"
+  ],
+  [
+    "library",
+    "What is the contract period?",
+    3,
+    "36 months",
+    "contract_duration"
+  ],
+  [
+    "library",
+    "What is the fleet accessibility policy?",
+    3,
+    "wheelchair lifts",
+    null
+  ],
+  [
+    "library",
+    "When are monthly attendance figures due?",
+    4,
+    "day five",
+    null
+  ],
+  [
+    "lab",
+    "Who is the purchaser?",
+    1,
+    "Cedar County Water Office",
+    "issuing_authority"
+  ],
+  [
+    "lab",
+    "What is the total value?",
+    1,
+    "EUR 180,000",
+    "estimated_value"
+  ],
+  [
+    "lab",
+    "What accreditation is compulsory?",
+    2,
+    "ISO 17025",
+    "mandatory_certifications"
+  ],
+  [
+    "lab",
+    "Which documents are required?",
+    2,
+    "equipment register",
+    "mandatory_documentation"
+  ],
+  [
+    "lab",
+    "What performance requirements are specified?",
+    3,
+    "duplicate arsenic tests",
+    "technical_specifications"
+  ],
+  [
+    "lab",
+    "How many wells are sampled?",
+    3,
+    "eight wells",
+    null
+  ],
+  [
+    "lab",
+    "What is the contract term?",
+    4,
+    "18 months",
+    "contract_duration"
+  ],
+  [
+    "library",
+    "What is the bid bond amount?",
+    null,
+    null,
+    null
+  ],
+  [
+    "lab",
+    "Is arbitration mandatory?",
+    null,
+    null,
+    null
+  ],
+  [
+    "library",
+    "What accreditation is compulsory?",
+    null,
+    null,
+    null
+  ],
+  [
+    "lab",
+    "When are monthly attendance figures due?",
+    null,
+    null,
+    null
+  ]
+]

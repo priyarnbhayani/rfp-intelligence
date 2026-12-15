@@ -14,7 +14,7 @@ class EmbeddingBackend:
         self._init_backend()
 
     def _init_backend(self):
-        if self.backend_name in ("auto", "openai") and os.getenv("OPENAI_API_KEY"):
+        if self.backend_name == "openai" and os.getenv("OPENAI_API_KEY"):
             try:
                 from openai import OpenAI
                 self.backend = OpenAI()
@@ -22,10 +22,10 @@ class EmbeddingBackend:
                 return
             except Exception:
                 pass
-        if self.backend_name in ("auto", "local"):
+        if self.backend_name == "local":
             try:
                 from sentence_transformers import SentenceTransformer
-                self.backend = SentenceTransformer(self.local_model)
+                self.backend = SentenceTransformer(self.local_model, local_files_only=True, trust_remote_code=False)
                 self.kind = "sentence_transformers"
                 return
             except Exception:
