@@ -29,7 +29,7 @@ def docs():
 def test_demo_offline(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", lambda *a: pytest.fail("unexpected network"))
     monkeypatch.setenv("OPENAI_API_KEY", "unused")
-    d = Document("doc.pdf", next((ROOT / "examples").glob("01*")).read_bytes())
+    d = Document("doc.pdf", (ROOT / "examples" / "01-River-crossings.pdf").read_bytes())
     assert d.index.embedding_backend_kind == "tfidf_fallback"
     assert d.search("award criteria")[0].chunk.page_number == 2
     assert "14 May" in d.answer("submission deadline")[0]["quote"]
@@ -83,7 +83,7 @@ def test_dense_path_offline(monkeypatch):
         def encode(self, texts, **kwargs):
             return np.array([[1.,0.] if "register" in text else [0.,1.] for text in texts])
     monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=Fixed))
-    doc = Document("x.pdf", next((ROOT/"examples").glob("01*")).read_bytes(), "local")
+    doc = Document("x.pdf", (ROOT / "examples" / "01-River-crossings.pdf").read_bytes(), "local")
     assert doc.search("register")[0].vector_score > 0.99
 
 
